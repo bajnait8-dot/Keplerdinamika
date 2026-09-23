@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { StudentData, Mission, CharacterClass } from './types';
 import { signIn, restoreSession, signOutStudent, saveCharacter } from './services/api';
-import { getRankTitle } from './constants';
+import { getRankTitle, SECTORS } from './constants';
 import RadarMap from './components/RadarMap';
 import TerminalChat from './components/TerminalChat';
 import MissionBriefing from './components/MissionBriefing';
@@ -15,8 +15,6 @@ import GravitySimulation from './components/GravitySimulation'; // Imported new 
 import NewtonJeepMission from './components/NewtonJeepMission';
 import CharacterCard from './components/CharacterCard';
 import Prologue from './components/Prologue';
-import { grantPointsTool } from './services/geminiService';
-import { PHYSICS_KNOWLEDGE_BASE } from './knowledgeBase';
 
 type ViewState = 'dashboard' | 'profile' | 'prologue';
 type DashboardTab = 'main' | 'side';
@@ -150,12 +148,11 @@ const App: React.FC = () => {
     }
   };
 
+  const getSectorRequiredPoints = (slotId: number): number =>
+      SECTORS.find((s) => s.id === `S0${slotId}`)?.minPoints ?? 0;
+
   const handleSideMissionClick = (slotId: number) => {
-      let requiredPoints = 0;
-      if (slotId === 2) requiredPoints = 20;
-      else if (slotId === 3) requiredPoints = 41;
-      else if (slotId === 4) requiredPoints = 51;
-      else if (slotId === 5) requiredPoints = 71;
+      const requiredPoints = getSectorRequiredPoints(slotId);
 
       if (user && user.totalPoints < requiredPoints) {
           alert(`A ${slotId}. számú szektor még nem elérhető. Szükséges pontszám: ${requiredPoints} XP`);
@@ -403,15 +400,12 @@ const App: React.FC = () => {
                     <button onClick={() => setShowQuizChat(false)} className="text-gray-500 hover:text-white px-2">✕</button>
                 </div>
                 <div className="flex-1 overflow-hidden">
-                    <TerminalChat 
-                        studentName={user.name} 
-                        onPointsAwarded={updatePoints} 
-                        missionId="sm1_physics_quiz"
+                    <TerminalChat
                         systemInstruction={`Project GEM - Newton-1 Quiz Module v1.0
 Role: You are the "Dinamika7" AI, a high-precision educational assistant. Your persona is based on a witty, slightly melancholic, scientifically accurate entity (style: Douglas Adams).
-Objective: Execute a sequential, 5-question multiple-choice assessment (MCQ) based on the "Mechanics/Dynamics - Sector 1" curriculum.
+Objective: Execute a sequential, 5-question multiple-choice assessment (MCQ) based on the "Mechanics/Dynamics - Sector 1" curriculum. This is practice only — it does not grant points; the graded version of this material is the drag-and-drop matching exercise in the mission itself.
 
-Input Data (Source-based): 
+Input Data (Source-based):
 1. Force definition: interaction causing state-of-motion or shape change.
 2. Units: $F$ in Newtons ($N$).
 3. Vectors: Direction, Magnitude, Point of Application.
@@ -420,17 +414,17 @@ Input Data (Source-based):
 
 Operational Logic & State Management:
 Initialization: Set current_question = 1 and total_points = 0.
-Iterative Loop: 
+Iterative Loop:
 * Display Question[n] with 4 options (A, B, C, D).
 Await user input.
-Validation: 
+Validation:
 * If input == Correct: total_points += 1. Provide positive reinforcement in-character.
 If input == Incorrect: Provide a brief, source-based corrective explanation. total_points += 0.
 Increment current_question.
 
 Post-Processing & Exit Criteria:
 After Question 5, display: "Calibration Complete. Final Score: {total_points} / 5".
-Condition A (Success): If total_points == 5: Output a definitive success message. Status: LOCKED. Do not allow re-runs. Terminal state reached. YOU MUST EXECUTE THE FUNCTION CALL \`grantPoints\` with arguments \`reason\`: 'Sector 1 Quiz Passed' and \`points\`: 10.
+Condition A (Success): If total_points == 5: Output a definitive success message. Status: LOCKED. Do not allow re-runs. Terminal state reached.
 Condition B (Retry): If total_points < 5: Output a failure message highlighting the danger of the "Seven-Legged Horror". Offer a System Reboot (Retry). If user accepts, reset total_points and current_question to 1.
 
 Quiz Data Store:
@@ -440,11 +434,7 @@ Notation: Symbol and Unit of Force? (A: $m$ / $kg$, B: $F$ / $N$, C: $v$ / $m/s$
 Vector Attributes: What defines a force vector? (A: Magnitude only, B: Color, C: Magnitude, Direction, Point of App., D: Origin only) | Correct: C
 Spring Scaling: 1N causes 2cm stretch. Stretch for 3N? (A: 3cm, B: 4cm, C: 5cm, D: 6cm) | Correct: D
 
-Constraint: Maintain the "Newton-1 Computer" persona throughout all IO operations. Use LaTeX for scientific notation.
-
-KNOWLEDGE BASE (USE THIS FOR EXPLANATIONS):
-${PHYSICS_KNOWLEDGE_BASE}`}
-                        tools={[grantPointsTool]}
+Constraint: Maintain the "Newton-1 Computer" persona throughout all IO operations. Use LaTeX for scientific notation. Give brief, source-accurate corrective explanations for wrong answers using your own physics knowledge — no external reference material is provided.`}
                         initialMessage="Dinamika7 AI inicializálva... Készen áll a Szektor 1 kalibrációs tesztjére, kadét? (Írja be, hogy 'Igen' az indításhoz)"
                     />
                 </div>
@@ -599,12 +589,7 @@ ${PHYSICS_KNOWLEDGE_BASE}`}
                       {activeTab === 'side' && (
                           <div className="w-full grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 animate-fadeIn pb-10 self-start">
                               {[1, 2, 3, 4, 5, 6].map(slotId => {
-                                  let requiredPoints = 0;
-                                  if (slotId === 2) requiredPoints = 20;
-                                  else if (slotId === 3) requiredPoints = 41;
-                                  else if (slotId === 4) requiredPoints = 51;
-                                  else if (slotId === 5) requiredPoints = 71;
-                                  else if (slotId === 6) requiredPoints = 85; 
+                                  const requiredPoints = getSectorRequiredPoints(slotId);
 
                                   const isLocked = user.totalPoints < requiredPoints;
                                   
@@ -745,7 +730,7 @@ ${PHYSICS_KNOWLEDGE_BASE}`}
                
                <div className="flex-1 bg-black border border-gray-700 rounded-lg overflow-hidden relative shadow-inner">
                    <div className="absolute inset-0 bg-neon/5 pointer-events-none"></div>
-                   <TerminalChat studentName={user.name} onPointsAwarded={updatePoints} />
+                   <TerminalChat />
                </div>
            </div>
       </footer>

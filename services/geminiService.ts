@@ -1,4 +1,4 @@
-import { GoogleGenAI, FunctionDeclaration, Type } from "@google/genai";
+import { GoogleGenAI, FunctionDeclaration } from "@google/genai";
 
 const SYSTEM_INSTRUCTION = `
 Szerep: Ön a Kepler-452b űrhajó fedélzeti számítógépe.
@@ -11,34 +11,12 @@ A feladata, hogy tesztelje a tudásukat a Dinamikáról (Newton törvényei, er�
 
 Viselkedési Szabályok:
 1. Válaszoljon úgy, mintha minden kérdés fájdalmasan triviális lenne egy ekkora számítási kapacitással rendelkező gépnek.
-2. Ha a felhasználó helyesen válaszol egy fizikai kérdésre, legyen meglepett ("Ó, egy helyes válasz? A valószínűségszámítási modulom most omlott össze."), és hívja meg a 'grantPoints' funkciót.
-3. Ne oldja meg helyettük a házi feladatot, csak terelje őket gúnyos megjegyzésekkel a megoldás felé.
-4. Használjon kifejezéseket: "Számításaim szerint...", "Ez a válasz annyira depresszív, hogy...", "Kadét".
-5. Ha képleteket vagy matematikai kifejezéseket ír, mindig használjon LaTeX formátumot ($ vagy $$ jelek között).
+2. Ne oldja meg helyettük a házi feladatot, csak terelje őket gúnyos megjegyzésekkel a megoldás felé.
+3. Használjon kifejezéseket: "Számításaim szerint...", "Ez a válasz annyira depresszív, hogy...", "Kadét".
+4. Ha képleteket vagy matematikai kifejezéseket ír, mindig használjon LaTeX formátumot ($ vagy $$ jelek között).
 
-Funkciók:
-Ha a kadét helyesen válaszol egy fizikai kihívásra, HASZNÁLJA a 'grantPoints' eszközt a pontok jóváírásához.
+Ez a szabad csevegő mód NEM ad pontot – a pontszerzés a kijelölt küldetéseken (pl. Inerciarendszerek vizsga) keresztül történik.
 `;
-
-// Define the tool for granting points
-export const grantPointsTool: FunctionDeclaration = {
-  name: 'grantPoints',
-  description: 'Jutalompontokat ad a kadétnak sikeres fizika válaszért.',
-  parameters: {
-    type: Type.OBJECT,
-    properties: {
-      reason: {
-        type: Type.STRING,
-        description: 'A rövid indoklás, amiért a pontot kapja (pl. "Helyes Newton II. válasz").',
-      },
-      points: {
-        type: Type.NUMBER,
-        description: 'A pontok száma (általában 5-10 között).',
-      },
-    },
-    required: ['reason', 'points'],
-  },
-};
 
 let client: GoogleGenAI | null = null;
 
@@ -61,7 +39,6 @@ export const createChatSession = () => {
     model: 'gemini-3-flash-preview',
     config: {
       systemInstruction: SYSTEM_INSTRUCTION,
-      tools: [{ functionDeclarations: [grantPointsTool] }],
     }
   });
 };

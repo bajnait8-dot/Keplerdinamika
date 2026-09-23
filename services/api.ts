@@ -100,6 +100,29 @@ interface WhoAmI {
   name: string;
 }
 
+/**
+ * A közös Pontkövetőben ténylegesen rögzített "Dinamika" témakör-összpontszám
+ * lekérdezése (my_scores RPC). Ez a hivatalos szám — erre igazítjuk a helyi
+ * kijelzett XP-t, hogy a diák sose lásson mást, mint ami a tanári táblázatban van.
+ * Ha a lekérdezés nem sikerül (hálózat, még nincs bejegyzés), null-t ad vissza,
+ * és a hívó a korábbi helyi összeggel dolgozik tovább.
+ */
+const fetchSchoolTotal = async (): Promise<number | null> => {
+  try {
+    const { data, error } = await supabase.rpc('my_scores');
+    if (error) {
+      console.warn('my_scores hiba:', error.message);
+      return null;
+    }
+    const rows = (data as { topic_name: string; ossz: number }[]) || [];
+    const dinamika = rows.find((r) => r.topic_name === SCHOOL_TOPIC);
+    return dinamika ? Number(dinamika.ossz) : 0;
+  } catch (e) {
+    console.warn('my_scores kivétel:', e);
+    return null;
+  }
+};
+
 const whoami = async (): Promise<WhoAmI | null> => {
   const { data, error } = await supabase.rpc('app_whoami');
   if (error) {
@@ -141,6 +164,14 @@ const hydrate = async (): Promise<StudentData | null> => {
     progress.name = who.name || progress.name;
     progress.classCode = who.class_code;
   }
+
+  // A hivatalos (Pontkövetőben rögzített) összpontszámra igazítjuk a kijelzett XP-t,
+  // hogy a diák sose lásson eltérést a tanári táblázathoz képest.
+  const schoolTotal = await fetchSchoolTotal();
+  if (schoolTotal !== null) {
+    progress.totalPoints = schoolTotal;
+  }
+
   saveProgress(authUser.id, progress);
   return toStudentData(progress);
 };
@@ -314,7 +345,20 @@ export const submitMissionProgress = async (
     completedMissions = [...completedMissions, missionId];
   }
 
-  const newTotalPoints = sumArray(lessons) + sumArray(homework) + project + exam;
+  let newTotalPoints = sumArray(lessons) + sumArray(homework) + project + exam;
+
+  // --- Csendes beküldés a közös iskolai rendszerbe ---
+  const mapping = SCHOOL_MAP[missionId];
+  if (mapping && points > 0) {
+    await submitToSchool(points, mapping);
+
+    // A hivatalos, Pontkövetőben rögzített összeg a mérvadó, hogy a diák kijelzett
+    // pontja sose térjen el a tanári táblázattól (pl. ha a beküldés elakadt volna).
+    const schoolTotal = await fetchSchoolTotal();
+    if (schoolTotal !== null) {
+      newTotalPoints = schoolTotal;
+    }
+  }
 
   const updated: LocalProgress = {
     ...progress,
@@ -323,12 +367,6 @@ export const submitMissionProgress = async (
     completedMissions,
   };
   saveProgress(currentAuthUserId, updated);
-
-  // --- Csendes beküldés a közös iskolai rendszerbe ---
-  const mapping = SCHOOL_MAP[missionId];
-  if (mapping && points > 0) {
-    await submitToSchool(points, mapping);
-  }
 
   return newTotalPoints;
 };

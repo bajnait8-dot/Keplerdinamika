@@ -1,23 +1,17 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { createChatSession, createCustomChatSession } from '../services/geminiService';
-import { submitMissionProgress } from '../services/api';
 import { ChatMessage } from '../types';
-import { FunctionDeclaration } from '@google/genai';
 import Markdown from 'react-markdown';
 import remarkMath from 'remark-math';
 import rehypeKatex from 'rehype-katex';
 import 'katex/dist/katex.min.css';
 
 interface TerminalChatProps {
-  studentName: string;
-  onPointsAwarded: (newTotal: number) => void;
   systemInstruction?: string;
-  tools?: FunctionDeclaration[];
   initialMessage?: string;
-  missionId?: string;
 }
 
-const TerminalChat: React.FC<TerminalChatProps> = ({ studentName, onPointsAwarded, systemInstruction, tools, initialMessage, missionId }) => {
+const TerminalChat: React.FC<TerminalChatProps> = ({ systemInstruction, initialMessage }) => {
   const [messages, setMessages] = useState<ChatMessage[]>([
     {
       id: 'init',
@@ -56,7 +50,7 @@ const TerminalChat: React.FC<TerminalChatProps> = ({ studentName, onPointsAwarde
     try {
       if (!chatSessionRef.current) {
         if (systemInstruction) {
-          chatSessionRef.current = createCustomChatSession(systemInstruction, tools);
+          chatSessionRef.current = createCustomChatSession(systemInstruction);
         } else {
           chatSessionRef.current = createChatSession();
         }
@@ -64,36 +58,10 @@ const TerminalChat: React.FC<TerminalChatProps> = ({ studentName, onPointsAwarde
 
       // Send message to Gemini - Correct format for @google/genai SDK
       const result = await chatSessionRef.current.sendMessage({ message: userMsg.text });
-      
-      // Handle Function Calls (Tools)
-      const functionCalls = result.functionCalls;
-      
-      if (functionCalls && functionCalls.length > 0) {
-        for (const call of functionCalls) {
-          if (call.name === 'grantPoints') {
-            const args = call.args as { reason: string, points: number };
-            const pts = args.points || 5;
-            
-            // Execute the tool
-            const newTotal = await submitMissionProgress(studentName, pts, missionId || 'chat_riddle');
-            
-            // Update app state
-            onPointsAwarded(newTotal);
-            
-            // Add a system message about the points
-            setMessages(prev => [...prev, {
-              id: Date.now().toString() + '_sys',
-              role: 'system',
-              text: `[JUTALOM RÖGZÍTVE] +${pts} PONT\nINDOKLÁS: ${args.reason}`,
-              timestamp: Date.now()
-            }]);
-          }
-        }
-      }
 
       // Display the text response if available
       const responseText = result.text;
-      
+
       if (responseText) {
         setMessages(prev => [...prev, {
           id: (Date.now() + 1).toString(),
@@ -101,8 +69,8 @@ const TerminalChat: React.FC<TerminalChatProps> = ({ studentName, onPointsAwarde
           text: responseText,
           timestamp: Date.now()
         }]);
-      } else if (!functionCalls || functionCalls.length === 0) {
-        // Fallback if empty response and no function calls
+      } else {
+        // Fallback if empty response
          setMessages(prev => [...prev, {
           id: (Date.now() + 1).toString(),
           role: 'model',
